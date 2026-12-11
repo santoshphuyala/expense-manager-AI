@@ -8,6 +8,7 @@
     <link rel="manifest" href="manifest.json">
     <link rel="stylesheet" href="css/styles.css">
     <link rel="stylesheet" href="css/backup.css">
+    <link rel="stylesheet" href="css/nepal.css">
     
     <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32x32.png">
@@ -39,6 +40,7 @@
                 </div>
             </div>
             <div class="header-actions">
+                <label class="calendar-preference">Calendar <select id="calendarMode" aria-label="Preferred calendar"><option value="BS">BS / वि.सं.</option><option value="AD">AD / ई.सं.</option></select></label>
                 <select id="currencySelector" class="currency-selector">
                     <option value="NPR">NPR - रू</option>
                     <option value="USD">USD - $</option>
@@ -69,6 +71,7 @@
         </div>
     </header>
 
+    <div id="nepalToday" class="nepal-today" aria-live="polite"></div>
     <!-- Navigation Tabs -->
     <nav class="tabs">
         <button class="tab active" data-tab="dashboard">📊 Dashboard</button>
@@ -283,6 +286,8 @@
                         <option value="last6Months">Last 6 Months</option>
                         <option value="thisYear">This Year</option>
                         <option value="lastYear">Last Year</option>
+                        <option value="bsMonth">This BS Month</option>
+                        <option value="nepalFY">Nepal Fiscal Year (Shrawan–Ashadh)</option>
                         <option value="custom">Custom Range</option>
                     </select>
                     <input type="date" id="analyticsStartDate" class="date-input" style="display:none;">
@@ -1224,11 +1229,13 @@
     </footer>
 
     <!-- Scripts - Load in order -->
+    <script src="js/bs-data.js"></script>
+    <script src="js/nepali-calendar.js"></script>
     <script src="js/database.js"></script>
     <script src="js/scanner.js"></script>
     <script src="js/analytics.js"></script>
     <script src="js/insights.js"></script>
-    <script src="sw.js"></script>
+    <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(console.error);</script>
     <script src="js/app.js"></script>
     
     <!-- Backup System Script - Auto-detection handles everything -->

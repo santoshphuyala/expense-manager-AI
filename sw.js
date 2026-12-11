@@ -1,4 +1,4 @@
-const CACHE_NAME = 'expense-tracker-pro-v2.0.0';
+const CACHE_NAME = 'expense-tracker-pro-v2.1.0';
 
 // ✅ FIX: Get base path dynamically
 const getBasePath = () => {
@@ -13,6 +13,11 @@ const urlsToCache = [
   `${basePath}index.html`,
   `${basePath}css/styles.css`,
   `${basePath}js/app.js`,
+  `${basePath}js/bs-data.js`,
+  `${basePath}js/nepali-calendar.js`,
+  `${basePath}css/nepal.css`,
+  `${basePath}css/backup.css`,
+  `${basePath}js/backup.js`,
   `${basePath}js/database.js`,
   `${basePath}js/scanner.js`,
   `${basePath}js/analytics.js`,
@@ -36,7 +41,7 @@ self.addEventListener('install', event => {
     caches.open(CACHE_NAME)
       .then(cache => {
         console.log('[SW] Caching app shell');
-        return cache.addAll(urlsToCache);
+        return Promise.all(urlsToCache.map(url => cache.add(url).catch(error => console.warn("[SW] Optional cache miss", url, error))));
       })
       .catch(error => {
         console.error('[SW] Cache installation failed:', error);
