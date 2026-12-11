@@ -5,8 +5,10 @@ class Analytics {
         this.charts = {};
     }
 
-    async generateReport(timeRange) {
-        const { startDate, endDate } = this.getDateRange(timeRange);
+    async generateReport(timeRange, customStart, customEnd) {
+        const range = timeRange === 'custom' ? {startDate: customStart, endDate: customEnd} : this.getDateRange(timeRange);
+        const { startDate, endDate } = range;
+        if (!startDate || !endDate || startDate > endDate) throw new Error('Invalid date range');
         const transactions = await this.getTransactionsInRange(startDate, endDate);
         
         return {
@@ -16,17 +18,22 @@ class Analytics {
             monthlyTrend: this.getMonthlyTrend(transactions),
             topCategories: this.getTopCategories(transactions),
             accountDistribution: this.getAccountDistribution(transactions),
-            comparison: await this.getComparison(transactions, timeRange),
+            comparison: await this.getComparison(transactions, timeRange, range),
             insights: this.generateInsights(transactions)
         };
     }
 
     getDateRange(timeRange) {
-        const today = new Date();
+        const today = new Date(NepaliCalendar.today() + 'T12:00:00');
         let startDate, endDate;
 
         endDate = new Date(today);
         
+        if (timeRange === 'nepalFY') return NepaliCalendar.fiscalRange();
+        if (timeRange === 'bsMonth') {
+            const bs = NepaliCalendar.toBS(NepaliCalendar.today());
+            return {startDate: NepaliCalendar.toAD(bs.year, bs.month, 1), endDate: NepaliCalendar.today()};
+        }
         switch (timeRange) {
             case 'thisMonth':
                 startDate = new Date(today.getFullYear(), today.getMonth(), 1);
@@ -53,8 +60,8 @@ class Analytics {
         }
 
         return {
-            startDate: startDate.toISOString().split('T')[0],
-            endDate: endDate.toISOString().split('T')[0]
+            startDate: NepaliCalendar.localISO(startDate),
+            endDate: NepaliCalendar.localISO(endDate)
         };
     }
 
@@ -197,20 +204,20 @@ class Analytics {
         return distribution;
     }
 
-    async getComparison(currentTransactions, timeRange) {
+    async getComparison(currentTransactions, timeRange, range) {
         // Get previous period transactions
-        const { startDate } = this.getDateRange(timeRange);
+        const { startDate, endDate } = range || this.getDateRange(timeRange);
         const start = new Date(startDate);
-        const daysDiff = Math.ceil((new Date() - start) / (1000 * 60 * 60 * 24));
+        const daysDiff = Math.round((new Date(endDate) - start) / (1000 * 60 * 60 * 24)) + 1;
         
         const prevStart = new Date(start);
-        prevStart.setDate(prevStart.getDate() - daysDiff);
+        prevStart.setUTCDate(prevStart.getUTCDate() - daysDiff);
         const prevEnd = new Date(start);
-        prevEnd.setDate(prevEnd.getDate() - 1);
+        prevEnd.setUTCDate(prevEnd.getUTCDate() - 1);
 
         const prevTransactions = await this.getTransactionsInRange(
-            prevStart.toISOString().split('T')[0],
-            prevEnd.toISOString().split('T')[0]
+            prevStart.toISOString().slice(0, 10),
+            prevEnd.toISOString().slice(0, 10)
         );
 
         const current = this.calculateSummary(currentTransactions);

@@ -260,7 +260,7 @@ class ExpenseTrackerApp {
                             <div class="small text-muted">${warranty.product || 'Product'}</div>
                         </div>
                         <div class="text-end">
-                            <div class="${urgencyClass}">${warranty.expiryDate}</div>
+                            <div class="${urgencyClass}">${this.formatDate(warranty.expiryDate)}</div>
                             <div class="small">${daysUntil} day${daysUntil !== 1 ? 's' : ''}</div>
                         </div>
                     </div>
@@ -297,6 +297,14 @@ class ExpenseTrackerApp {
             }
             console.log('✅ Default categories loaded');
         }
+        const existing = new Set((await this.db.getAll('categories')).map(c => c.name));
+        for (const cat of [
+            {name: 'Remittance', type: 'income', icon: '🌏'},
+            {name: 'Rent / डेरा', type: 'expense', icon: '🏠'},
+            {name: 'Dashain & Tihar', type: 'expense', icon: '🪔'},
+            {name: 'Internet & Mobile', type: 'expense', icon: '📱'},
+            {name: 'EMI / Loan', type: 'expense', icon: '🏦'}
+        ]) if (!existing.has(cat.name)) await this.db.add('categories', cat);
     }
 
     async loadCurrencies() {
@@ -712,7 +720,7 @@ class ExpenseTrackerApp {
         });
 
         // Set default dates
-        const today = new Date().toISOString().split('T')[0];
+        const today = NepaliCalendar.today();
         const txnDate = document.getElementById('txnDate');
         if (txnDate) txnDate.value = today;
         
@@ -788,9 +796,14 @@ class ExpenseTrackerApp {
         return inNPR * this.currencies[toCurrency].rate;
     }
 
+    formatDate(value) {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "";
+        return `<span data-ad-date="${value}">${NepaliCalendar.format(value)}</span>`;
+    }
+
     formatCurrency(amount) {
         const curr = this.currencies[this.currentCurrency];
-        return `${curr.symbol} ${amount.toFixed(2)}`;
+        return `${curr.symbol} ${new Intl.NumberFormat('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(Number(amount) || 0)}`;
     }
 
     async addCurrency() {
@@ -975,7 +988,7 @@ class ExpenseTrackerApp {
 
         for (let i = 5; i >= 0; i--) {
             const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
-            const monthStr = date.toISOString().substring(0, 7);
+            const monthStr = NepaliCalendar.localISO(date).substring(0, 7);
             const monthName = date.toLocaleString('default', { month: 'short' });
 
             const monthTxns = transactions.filter(t => t.date.startsWith(monthStr));
@@ -1027,7 +1040,7 @@ class ExpenseTrackerApp {
                 <div class="transaction-item">
                     <div class="transaction-info">
                         <h4>${txn.description}</h4>
-                        <p>${txn.category} • ${txn.date} • ${txn.account}</p>
+                        <p>${txn.category} • ${this.formatDate(txn.date)} • ${txn.account}</p>
                     </div>
                     <span class="transaction-amount ${txn.type}">
                         ${txn.type === 'income' ? '+' : '-'}${this.formatCurrency(amount)}
@@ -1041,7 +1054,7 @@ class ExpenseTrackerApp {
 
     renderChart(canvasId, type, data, options = {}) {
         const canvas = document.getElementById(canvasId);
-        if (!canvas) return;
+        if (!canvas || typeof Chart === 'undefined') return;
 
         const ctx = canvas.getContext('2d');
         
@@ -1098,7 +1111,7 @@ class ExpenseTrackerApp {
         } else {
             title.textContent = 'Add Transaction';
             form.reset();
-            document.getElementById('txnDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('txnDate').value = NepaliCalendar.today();
             document.querySelector(`input[name="txnType"][value="${defaultType}"]`).checked = true;
             await this.populateCategorySelect('txnCategory', defaultType);
             this.currentEditId = null;
@@ -1203,7 +1216,7 @@ class ExpenseTrackerApp {
                 const amount = this.convertAmount(txn.amount, txn.currency || 'NPR');
                 return `
                     <tr>
-                        <td>${txn.date}</td>
+                        <td>${this.formatDate(txn.date)}</td>
                         <td><span class="badge badge-${txn.type}">${txn.type}</span></td>
                         <td>${txn.category}</td>
                         <td>${txn.description}</td>
@@ -1278,7 +1291,7 @@ class ExpenseTrackerApp {
         if (!quickList) {
             const id = await this.db.add('shopping_lists', {
                 name: 'Quick Shopping',
-                date: new Date().toISOString().split('T')[0],
+                date: NepaliCalendar.today(),
                 store: '',
                 category: 'groceries',
                 budget: 0,
@@ -1331,7 +1344,7 @@ class ExpenseTrackerApp {
         } else {
             title.textContent = 'Create Shopping List';
             form.reset();
-            document.getElementById('listDate').value = new Date().toISOString().split('T')[0];
+            document.getElementById('listDate').value = NepaliCalendar.today();
             delete form.dataset.editId;
         }
 
@@ -1408,7 +1421,7 @@ class ExpenseTrackerApp {
                     <div class="shopping-list-title">
                         <h3>${categoryIcons[list.category]} ${list.name}</h3>
                         <div class="shopping-list-meta">
-                            <span>📅 ${list.date}</span>
+                            <span>📅 ${this.formatDate(list.date)}</span>
                             ${list.store ? `<span>🏪 ${list.store}</span>` : ''}
                         </div>
                     </div>
@@ -1569,7 +1582,7 @@ class ExpenseTrackerApp {
 
         item.purchased = true;
         item.actualPrice = parseFloat(actualPrice) || item.estimatedPrice;
-        item.purchasedDate = new Date().toISOString().split('T')[0];
+        item.purchasedDate = NepaliCalendar.today();
 
         await this.db.update('shopping_lists', list);
 
@@ -1627,7 +1640,7 @@ class ExpenseTrackerApp {
         }
 
         list.completed = true;
-        list.completedDate = new Date().toISOString().split('T')[0];
+        list.completedDate = NepaliCalendar.today();
         await this.db.update('shopping_lists', list);
 
         this.showToast('Shopping list completed!', 'success');
@@ -1678,7 +1691,7 @@ class ExpenseTrackerApp {
 
         this.downloadFile(
             JSON.stringify(data, null, 2),
-            `shopping-lists-${new Date().toISOString().split('T')[0]}.json`,
+            `shopping-lists-${NepaliCalendar.today()}.json`,
             'application/json'
         );
 
@@ -1712,7 +1725,7 @@ class ExpenseTrackerApp {
         } else {
             title.textContent = 'Add Subscription';
             form.reset();
-            document.getElementById('subNextBilling').value = new Date().toISOString().split('T')[0];
+            document.getElementById('subNextBilling').value = NepaliCalendar.today();
             
             if (template) {
                 document.getElementById('subName').value = template;
@@ -1831,7 +1844,7 @@ class ExpenseTrackerApp {
                         <div class="sub-info">
                             <h3>${categoryIcons[sub.category]} ${sub.name}</h3>
                             <p class="sub-meta">
-                                ${sub.cycle} • Next: ${sub.nextBilling}
+                                ${sub.cycle} • Next: ${this.formatDate(sub.nextBilling)}
                                 ${isUpcoming ? ` (in ${daysUntil} days)` : ''}
                             </p>
                         </div>
@@ -1884,7 +1897,7 @@ class ExpenseTrackerApp {
                                 const amount = this.convertAmount(sub.amount, sub.currency || 'NPR');
                                 return `
                                     <div class="calendar-item">
-                                        <span class="cal-date">${sub.nextBilling.split('-')[2]}</span>
+                                        <span class="cal-date">${this.formatDate(sub.nextBilling)}</span>
                                         <span class="cal-name">${sub.name}</span>
                                         <span class="cal-amount">${this.formatCurrency(amount)}</span>
                                     </div>
@@ -1924,17 +1937,15 @@ class ExpenseTrackerApp {
         const subscriptions = await this.db.getAll('subscriptions');
         this.downloadFile(
             JSON.stringify(subscriptions, null, 2),
-            `subscriptions-${new Date().toISOString().split('T')[0]}.json`,
+            `subscriptions-${NepaliCalendar.today()}.json`,
             'application/json'
         );
         this.showToast('Subscriptions exported!', 'success');
     }
 
     getDaysUntil(dateString) {
-        const target = new Date(dateString);
-        const now = new Date();
-        now.setHours(0, 0, 0, 0);
-        target.setHours(0, 0, 0, 0);
+        const target = new Date(dateString + 'T00:00:00Z');
+        const now = new Date(NepaliCalendar.today() + 'T00:00:00Z');
         return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
     }
 
@@ -2088,7 +2099,7 @@ class ExpenseTrackerApp {
                         </div>
                         <p class="wish-price">${this.formatCurrency(price)}</p>
                         ${item.notes ? `<p class="wish-notes">${item.notes}</p>` : ''}
-                        ${item.targetDate ? `<p class="wish-date">🎯 ${item.targetDate}</p>` : ''}
+                        ${item.targetDate ? `<p class="wish-date">🎯 ${this.formatDate(item.targetDate)}</p>` : ''}
                         
                         <div class="wish-progress">
                             <div class="progress-info">
@@ -2134,7 +2145,7 @@ class ExpenseTrackerApp {
         
         if (confirm(`Mark "${item.name}" as purchased?`)) {
             item.purchased = true;
-            item.purchasedDate = new Date().toISOString().split('T')[0];
+            item.purchasedDate = NepaliCalendar.today();
             await this.db.update('wishlist', item);
 
             // Create expense transaction
@@ -2168,7 +2179,7 @@ class ExpenseTrackerApp {
         const items = await this.db.getAll('wishlist');
         this.downloadFile(
             JSON.stringify(items, null, 2),
-            `wishlist-${new Date().toISOString().split('T')[0]}.json`,
+            `wishlist-${NepaliCalendar.today()}.json`,
             'application/json'
         );
         this.showToast('Wishlist exported!', 'success');
@@ -2315,12 +2326,12 @@ class ExpenseTrackerApp {
                         ${doc.product ? `<p class="doc-product">${doc.product}</p>` : ''}
                         <div class="doc-meta">
                             ${doc.company ? `<span>🏢 ${doc.company}</span>` : ''}
-                            ${doc.purchaseDate ? `<span>📅 ${doc.purchaseDate}</span>` : ''}
+                            ${doc.purchaseDate ? `<span>📅 ${this.formatDate(doc.purchaseDate)}</span>` : ''}
                         </div>
                         ${doc.expiryDate ? `
                             <p class="doc-expiry ${isExpiring ? 'warning' : ''} ${isExpired ? 'expired' : ''}">
                                 ${isExpired ? '❌ Expired' : isExpiring ? '⚠️ Expiring Soon' : '✓ Valid'} 
-                                • ${doc.expiryDate}
+                                • ${this.formatDate(doc.expiryDate)}
                             </p>
                         ` : ''}
                         ${doc.notes ? `<p class="doc-notes">${doc.notes}</p>` : ''}
@@ -2386,8 +2397,8 @@ class ExpenseTrackerApp {
             startDate = document.getElementById('analyticsStartDate')?.value;
             endDate = document.getElementById('analyticsEndDate')?.value;
             
-            if (!startDate || !endDate) {
-                this.showToast('Please select date range', 'error');
+            if (!startDate || !endDate || startDate > endDate) {
+                this.showToast('Please select a valid date range (start before end)', 'error');
                 return;
             }
         }
@@ -2694,7 +2705,7 @@ class ExpenseTrackerApp {
             <div class="scanned-info">
                 <h3>Scanned Information</h3>
                 ${data.store ? `<p><strong>Store:</strong> ${data.store}</p>` : ''}
-                ${data.date ? `<p><strong>Date:</strong> ${data.date}</p>` : ''}
+                ${data.date ? `<p><strong>Date:</strong> ${this.formatDate(data.date)}</p>` : ''}
                 ${data.total > 0 ? `<p><strong>Total:</strong> ${this.formatCurrency(data.total)}</p>` : ''}
                 
                 ${data.items && data.items.length > 0 ? `
@@ -2728,7 +2739,7 @@ class ExpenseTrackerApp {
         const data = JSON.parse(dataStr);
 
         await this.db.add('transactions', {
-            date: data.date || new Date().toISOString().split('T')[0],
+            date: data.date || NepaliCalendar.today(),
             type: 'expense',
             category: 'Shopping',
             description: data.store || 'Receipt Scan',
@@ -2825,7 +2836,7 @@ class ExpenseTrackerApp {
     
     async exportData(format) {
         const transactions = await this.db.getAll('transactions');
-        const date = new Date().toISOString().split('T')[0];
+        const date = NepaliCalendar.today();
 
         if (format === 'json') {
             this.downloadFile(
@@ -2865,9 +2876,8 @@ class ExpenseTrackerApp {
         for (const row of data) {
             const values = headers.map(header => {
                 const value = row[header];
-                return typeof value === 'string' && value.includes(',') 
-                    ? `"${value}"` 
-                    : value;
+                const text = String(value ?? '');
+                return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
             });
             csvRows.push(values.join(','));
         }
@@ -2892,7 +2902,7 @@ class ExpenseTrackerApp {
 
         this.downloadFile(
             JSON.stringify(backup, null, 2),
-            `expense-tracker-backup-${new Date().toISOString().split('T')[0]}.json`,
+            `expense-tracker-backup-${NepaliCalendar.today()}.json`,
             'application/json'
         );
 
